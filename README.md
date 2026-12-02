@@ -76,6 +76,10 @@ before XGBoost in the same process, so `tabpfn_test.py` runs XGBoost first.
 
 Same features as the xG model, trained on 2023-26: what happens after a non-goal unblocked attempt (rebound, frozen, play stopped, play continues in / out of the zone; multiplied by `1 - xG` so everything sums to 1), P(shot on goal), and expected rebound xG. `outcomes.predict(shots)` returns all of them plus created xG. Leave-one-season-out: well calibrated, but individual shots are hard to predict (AUC 0.59-0.64). Differences from MoneyPuck: no 1 s limit for freezes and no player-change check for "continued" (no shift data). On 2017-22 the rebound (actual/expected 0.55-0.88) and, in 2017-19, play-stopped rates are off, so calibrate per season before comparing old seasons.
 
+### Adjustments and Game Score (`nhl_pbp/adjust.py`)
+
+Writes `nhl_pbp/adjustments.json`: 5v5 score/venue weights (xG, Corsi, Fenwick; from 2023-26), per-season actual/expected ratios for 2009-26, and Game Score weights ([Luszczyszyn](https://hockey-graphs.com/2016/07/13/measuring-single-game-productivity-an-introduction-to-game-score/)). Also `flurry_xg()` and `game_score()`. Game Score's on-ice terms need shift data, which is not collected yet. Seasons 2009-16 are downloaded with `XG_DATA=data/history python nhl_pbp/download.py 2009 ... 2016` and kept apart from the training data; coordinates do not exist before 2009-10.
+
 ## Pre-game win probability (`winprob/`)
 
 MoneyPuck-style model: ability to win (points %, OT = tie), scoring chances (goal/xG/5v5 xG/shot differential, DZ giveaways), goaltending (rolling GSAx per 100 shots), home and back-to-back. Features are exponentially weighted (half-lives 10 and 40 games) from prior games only; logistic regression. Data: NHL play-by-play 2017-18 to 2025-26 (11 052 games), xG from `nhl_pbp/`.

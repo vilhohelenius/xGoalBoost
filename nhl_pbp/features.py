@@ -72,7 +72,7 @@ def game_shots(d):
             if flip:
                 x, y = det["xCoord"] * flip, det["yCoord"] * flip
                 if typ in SHOT_EVENTS:
-                    sit = p.get("situationCode", "1551")
+                    sit = p.get("situationCode", "1551").zfill(4)    # vanhoissa peleissä etunolla puuttuu
                     ag, as_, hs, hg = (int(c) for c in sit)
                     shooter_sk, def_sk = (hs, as_) if home else (as_, hs)
                     shooter_g, def_g = (hg, ag) if home else (ag, hg)
