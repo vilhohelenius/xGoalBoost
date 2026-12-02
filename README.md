@@ -72,6 +72,10 @@ before XGBoost in the same process, so `tabpfn_test.py` runs XGBoost first.
 - Player-season xG correlates 0.982 with MoneyPuck's xG (1,903 player-seasons, 2023-25).
 - Goalie GSAx = expected goals against minus goals against. Held-out seasons are off by up to about 5% in total goals (league scoring varies by season), so compare players within a season.
 
+### Shot outcome models (`nhl_pbp/outcomes.py`)
+
+Same features as the xG model, trained on 2023-26: what happens after a non-goal unblocked attempt (rebound, frozen, play stopped, play continues in / out of the zone; multiplied by `1 - xG` so everything sums to 1), P(shot on goal), and expected rebound xG. `outcomes.predict(shots)` returns all of them plus created xG. Leave-one-season-out: well calibrated, but individual shots are hard to predict (AUC 0.59-0.64). Differences from MoneyPuck: no 1 s limit for freezes and no player-change check for "continued" (no shift data). On 2017-22 the rebound (actual/expected 0.55-0.88) and, in 2017-19, play-stopped rates are off, so calibrate per season before comparing old seasons.
+
 ## Pre-game win probability (`winprob/`)
 
 MoneyPuck-style model: ability to win (points %, OT = tie), scoring chances (goal/xG/5v5 xG/shot differential, DZ giveaways), goaltending (rolling GSAx per 100 shots), home and back-to-back. Features are exponentially weighted (half-lives 10 and 40 games) from prior games only; logistic regression. Data: NHL play-by-play 2017-18 to 2025-26 (11 052 games), xG from `nhl_pbp/`.
@@ -93,7 +97,7 @@ Run: `python nhl_pbp/download.py 2017 ... 2025`, `python winprob/build_games.py`
 
 ### Season simulator (`winprob/simulate_season.py`)
 
-Simulates the rest of the regular season 100 000 times from the pre-game probabilities (OT/SO split, RW/ROW tiebreaks, 3+3+2 wild-card format) and writes playoff, division and Presidents' Trophy probabilities to `winprob/season_sim.json`. Predictions for later games are shrunk towards home advantage by `1 / (1 + days / H)`; `H = 80` days was fitted by `winprob/backtest_horizon.py` (walk-forward, 2020-21 to 2025-26). Per-game log loss prefers almost no shrinkage, but season-level playoff probabilities are overconfident without it (e.g. predicted 95-100 % -> actual 94.5 %, predicted 5-15 % -> actual 26 %), and H = 80 is well calibrated. Treat it as a stand-in for uncertainty in team strength, based on five seasons.
+Simulates the rest of the regular season 100 000 times from the pre-game probabilities (OT/SO split, RW/ROW tiebreaks, 3+3+2 wild-card format) and writes playoff, division and Presidents' Trophy probabilities to `winprob/season_sim.json`. It also writes a `power` score per team: the probability of beating an average team on neutral terms, minus 50 %. Predictions for later games are shrunk towards home advantage by `1 / (1 + days / H)`; `H = 80` days was fitted by `winprob/backtest_horizon.py` (walk-forward, 2020-21 to 2025-26). Per-game log loss prefers almost no shrinkage, but season-level playoff probabilities are overconfident without it (e.g. predicted 95-100 % -> actual 94.5 %, predicted 5-15 % -> actual 26 %), and H = 80 is well calibrated. Treat it as a stand-in for uncertainty in team strength, based on five seasons.
 
 Tested alternative (`backtest_horizon.py --teamfx`): instead of shrinking, draw a random team-strength offset per simulation (logit sd sigma, constant over the season). It improves the unshrunk simulator (Brier 0.1357 -> 0.1313 at sigma 0.3, and points RMSE 9.0 vs 9.5 with shrinkage) but does not beat shrinkage (Brier 0.1295, log loss 0.394 vs 0.401), and combining the two is worse than either alone. Shrinkage stays the default; `simulate(..., team_sigma=...)` in `simcore.py` is available.
 

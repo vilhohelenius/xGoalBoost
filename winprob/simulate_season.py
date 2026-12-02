@@ -113,6 +113,12 @@ st_id, gt_id = R.snapshot(SEASON, [id_of[a] for a in abbrevs])
 state = {a: st_id[id_of[a]] for a in abbrevs}
 gt = {a: gt_id[id_of[a]] for a in abbrevs}
 
+# power score (MoneyPuckin tapaan): P(voittaa keskivertojoukkue ilman kotietua ja lepoeroa) - 50 %, prosenttiyksikköinä
+avg = {h: {m: float(np.mean([state[a][h][m] for a in abbrevs])) for m in state[abbrevs[0]][h]} for h in HL}
+avg_gt = float(np.mean(list(gt.values())))
+power = [100 / (1 + np.exp(-lin_score({**state, "AVG": avg}, {**gt, "AVG": avg_gt}, a, "AVG", 0, mdl["coef"], mdl["features"], HL))) - 50
+         for a in abbrevs]
+
 # ---------- 4. tämän kauden tilanne ja jäljellä olevat ottelut
 cur = games[games.season == SEASON]
 rem = sched[~sched.id.isin(set(cur.gameId))].reset_index(drop=True)
@@ -149,7 +155,7 @@ pts_all = sim["pts"]
 out = pd.DataFrame({"team": abbrevs, "name": [teams[a]["name"] for a in abbrevs], "conf": [teams[a]["conf"] for a in abbrevs],
                     "div": [teams[a]["div"] for a in abbrevs], "gp": gp.astype(int), "pts": base[0].astype(int),
                     "exp_pts": pts_all.mean(0).astype(float).round(1), "pts_p10": np.percentile(pts_all, 10, axis=0), "pts_p90": np.percentile(pts_all, 90, axis=0),
-                    "p_playoffs": sim["playoffs"], "p_division": sim["division"], "p_presidents": sim["presidents"]})
+                    "power": np.round(power, 1), "p_playoffs": sim["playoffs"], "p_division": sim["division"], "p_presidents": sim["presidents"]})
 out = out.sort_values(["conf", "p_playoffs"], ascending=[True, False])
 pd.set_option("display.width", 200)
 print(f"\n{args.sims:,} simulaatiota, {G} jäljellä olevaa ottelua, jatkoaika-% {ot_rate:.3f}, SO-osuus {so_share:.2f}, horisontti {args.horizon:g} pv")
